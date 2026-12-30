@@ -111,6 +111,8 @@ static void sdl_close_joystick(SDL_JoystickID instance)
 
 static void setWindowTitleGame()
 {
+	if (window == nullptr)	// tests without a picture (ports/pandory/headless.cpp)
+		return;
 	std::string title = config::loadStr("window", "title");
 	if (title.empty())
 	{
@@ -153,7 +155,7 @@ static void emuEventCallback(Event event, void *)
 	switch (event)
 	{
 	case Event::Terminate:
-		SDL_SetWindowTitle(window, "Flycast");
+		if (window != nullptr) SDL_SetWindowTitle(window, "Flycast");
 		sdl_stopHaptic(0);
 		break;
 	case Event::Pause:
@@ -352,13 +354,24 @@ bool sdl_queue_open_file(const char *path)
 	return true;
 }
 
+#ifdef PANDORY
+#include "../../ports/pandory/ui.h"
+#endif
+
 void input_sdl_handle()
 {
 	SDLGamepad::UpdateRumble();
 
 	SDL_Event event;
+#ifdef PANDORY
+	pandoryBeforeEvents();
+#endif
 	while (SDL_PollEvent(&event))
 	{
+#ifdef PANDORY
+		if (pandoryEvent(event))
+			continue;
+#endif
 		if (event.type == openFileEventType())
 		{
 			gui_start_game((const char *)event.user.data1);
@@ -644,6 +657,9 @@ void input_sdl_handle()
 				break;
 		}
 	}
+#ifdef PANDORY
+	pandoryAfterEvents();
+#endif
 }
 
 void sdlReceiveSlaveKeyboardEvent(u16 scancode, bool pressed)
@@ -874,6 +890,15 @@ bool sdl_recreate_window(u32 flags)
 		flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
 	else if (window_maximized)
 		flags |= SDL_WINDOW_MAXIMIZED;
+#elif defined(PANDORY)
+	// the box's own size; PANDORY_WINDOW=1280x720: a window, for tests on a PC
+	hdpiScaling = 1.f;
+	windowPos = { SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 640, 480 };
+	if (const char *size = getenv("PANDORY_WINDOW"))
+		sscanf(size, "%dx%d", &windowPos.w, &windowPos.h);
+	else
+		flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+	SDL_ShowCursor(SDL_DISABLE);
 #else
 	flags |= SDL_WINDOW_FULLSCREEN;
 #endif
@@ -947,7 +972,7 @@ bool sdl_recreate_window(u32 flags)
 				settings.display.refreshRate = mode.refresh_rate + 1;
 			else
 				settings.display.refreshRate = mode.refresh_rate;
-			if (flags & SDL_WINDOW_FULLSCREEN)
+			if ((flags & SDL_WINDOW_FULLSCREEN) != 0)
 			{
 				settings.display.width = mode.w;
 				settings.display.height = mode.h;
@@ -1016,8 +1041,10 @@ void sdl_window_create()
 		throw;
 	}
 	// ImGui copy & paste
+#ifndef PANDORY	// no ImGui there
 	ImGui::GetIO().GetClipboardTextFn = getClipboardText;
 	ImGui::GetIO().SetClipboardTextFn = setClipboardText;
+#endif
 #ifdef TARGET_UWP
 	// Must be fast so an event filter is required
 	SDL_SetEventFilter(suspendEventFilter, nullptr);

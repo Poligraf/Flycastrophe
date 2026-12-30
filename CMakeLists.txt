@@ -94,6 +94,9 @@ option(USE_DX9 "Build with Direct3D 9 support" ON)
 option(USE_DX11 "Build with Direct3D 11 support" ON)
 option(LIBRETRO "Build libretro core" OFF)
 option(FLYCASTROPHE "Build the Flycastrophe libretro core (see FLYCASTROPHE.md)" OFF)
+option(PANDORY "Build the standalone program for the Pandory DX (see ports/pandory/README.md)" OFF)
+set(PANDORY_SDL2_INCLUDE "" CACHE PATH "Pandory DX: folder with the SDL 2.0.7 headers (empty: the PC's SDL2, for tests)")
+set(PANDORY_LIBS "" CACHE PATH "Pandory DX: folder with the box's own libraries")
 option(USE_OPENGL "Use OpenGL API" ON)
 option(USE_VIDEOCORE "RPI: use the legacy Broadcom GLES libraries" OFF)
 option(USE_ALSA "Build with ALSA support" ON)
@@ -110,6 +113,15 @@ option(USE_LIBCDIO "Use libcdio for CDROM access" OFF)
 
 if(IOS AND NOT LIBRETRO)
 	set(USE_VULKAN OFF CACHE BOOL "Force vulkan off" FORCE)
+endif()
+
+if(PANDORY)
+	# Mali-400 (GLES 2 only), SDL 2.0.7, no network, no desktop sound servers
+	set(USE_GLES2 ON)
+	foreach(_o USE_GLES USE_VULKAN USE_OPENMP USE_HOST_LIBZIP USE_ALSA USE_LIBAO USE_OSS USE_PULSEAUDIO USE_BREAKPAD USE_LUA USE_DISCORD)
+		set(${_o} OFF)
+	endforeach()
+	add_compile_definitions(PANDORY FLYCASTROPHE)
 endif()
 
 if(WEBOS)
@@ -319,7 +331,9 @@ if(WINDOWS_STORE)
 	set(USE_VULKAN OFF)
 endif()
 
-set_target_properties(${PROJECT_NAME} PROPERTIES LINK_FLAGS_RELEASE -s)
+if(NOT PANDORY)	# package.sh strips a copy: addresses in crash notes need the symbols
+	set_target_properties(${PROJECT_NAME} PROPERTIES LINK_FLAGS_RELEASE -s)
+endif()
 if(MSVC)
 	target_compile_options(${PROJECT_NAME} PRIVATE /GR /GS- /utf-8)
 	if(WINDOWS_STORE)
@@ -525,7 +539,7 @@ if(NOT LIBRETRO)
 	endif()
 
 	if(NOT ANDROID AND NOT IOS)
-		if (NOT NINTENDO_SWITCH)
+		if (NOT NINTENDO_SWITCH AND NOT PANDORY)
 			# DreamLink enabled for non-mobile Linux, MacOS, and Windows
 			target_compile_definitions(${PROJECT_NAME} PRIVATE USE_DREAMLINK_DEVICES=1)
 			set(USE_DREAMLINK_DEVICES ON) # Must be set before adding core/sdl
@@ -558,7 +572,12 @@ if(NOT LIBRETRO)
 			target_link_libraries(${PROJECT_NAME} PRIVATE dream_pico_port_api)
 		endif()
 
-		if(USE_HOST_SDL)
+		if(PANDORY AND PANDORY_SDL2_INCLUDE)
+			# the box's own library: the link proves that every SDL function used is there
+			set(SDL2_FOUND 1)
+			set(SDL2_INCLUDE_DIRS "${PANDORY_SDL2_INCLUDE}")
+			set(SDL2_LIBRARIES "${PANDORY_LIBS}/libSDL2-2.0.so.0")
+		elseif(USE_HOST_SDL)
 			find_package(SDL2 2.0.18)
 		endif()
 		if(NOT SDL2_FOUND)
@@ -585,7 +604,7 @@ if(NOT LIBRETRO)
 		target_compile_definitions(${PROJECT_NAME} PRIVATE USE_SDL USE_SDL_AUDIO)
 		add_subdirectory(core/sdl)
 
-		if((UNIX AND NOT APPLE) OR NINTENDO_SWITCH)
+		if(((UNIX AND NOT APPLE) OR NINTENDO_SWITCH) AND NOT PANDORY)
 			find_package(CURL REQUIRED)
 			target_link_libraries(${PROJECT_NAME} PRIVATE CURL::libcurl)
 		endif()
@@ -1031,6 +1050,9 @@ add_subdirectory(core/oslib)
 add_subdirectory(core/audio)
 # Deadcast's dynarec support files (FLYCASTROPHE.md): wait loops, MMU windows, profiler
 add_subdirectory(core/deadcast)
+if(PANDORY)
+	target_sources(${PROJECT_NAME} PRIVATE ports/pandory/headless.cpp ports/pandory/headless.h ports/pandory/ui.cpp ports/pandory/ui.h ports/pandory/pandory_keys.h)
+endif()
 add_subdirectory(core/reios)
 add_subdirectory(core/achievements)
 add_subdirectory(core/ui)
@@ -1067,7 +1089,7 @@ if(NOT LIBRETRO)
 			core/linux-dist/x11_keyboard.h)
 endif()
 
-if(NOT LIBRETRO)
+if(NOT LIBRETRO AND NOT PANDORY)
 	target_sources(${PROJECT_NAME} PRIVATE
 			core/deps/rcheevos/src/rc_client_raintegration.c
 			core/deps/rcheevos/src/rc_client.c

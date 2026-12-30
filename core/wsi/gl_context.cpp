@@ -18,6 +18,9 @@
     You should have received a copy of the GNU General Public License
     along with Flycast.  If not, see <https://www.gnu.org/licenses/>.
 */
+#ifdef PANDORY
+#include "../../ports/pandory/ui.h"
+#endif
 #include "gl_context.h"
 #if defined(LIBRETRO)
 #include "libretro.h"
@@ -86,7 +89,11 @@ void GLGraphicsContext::resetUIDriver()
 {
 #ifndef LIBRETRO
 	imguiDriver.reset();
+#ifdef PANDORY
+	pandoryCreateDriver();
+#else
 	imguiDriver = std::unique_ptr<ImGuiDriver>(new OpenGLDriver());
+#endif
 #endif
 }
 

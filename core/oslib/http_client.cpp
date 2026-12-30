@@ -326,6 +326,17 @@ void term()
 }
 #endif	// !TARGET_UWP
 
+#elif defined(PANDORY)
+// The box has no network: nothing is ever fetched
+namespace http {
+
+void init() {}
+void term() {}
+int get(const std::string&, std::vector<u8>&, const Headers *, Headers *) { return 503; }
+int post(const std::string&, const char *, const char *, std::vector<u8>&) { return 503; }
+int post(const std::string&, const std::vector<PostField>&) { return 503; }
+
+}
 #else
 #include <curl/curl.h>
 

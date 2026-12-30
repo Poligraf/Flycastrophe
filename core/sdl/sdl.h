@@ -1,5 +1,8 @@
 #pragma once
 #include <SDL.h>
+#ifdef PANDORY
+#include "../../ports/pandory/sdl207_compat.h"
+#endif
 #include "types.h"
 
 void input_sdl_init();

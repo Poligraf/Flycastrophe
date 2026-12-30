@@ -30,8 +30,19 @@
 #include "rend/vulkan/vulkan_context.h"
 #endif
 
+#ifdef PANDORY
+#include "../../ports/pandory/headless.h"
+#endif
+
 void initRenderApi(void *window, void *display)
 {
+#ifdef PANDORY
+	if (pandoryHeadless())
+	{
+		pandoryHeadlessContext();
+		return;
+	}
+#endif
 #ifdef USE_VULKAN
 	if (isVulkan(config::RendererType))
 	{

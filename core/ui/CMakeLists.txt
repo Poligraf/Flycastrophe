@@ -1,4 +1,7 @@
-if(NOT LIBRETRO)
+if(PANDORY)
+    # no desktop menu: ports/pandory/ui.cpp has the list, the menu and the messages
+    target_sources(${PROJECT_NAME} PRIVATE mainui.cpp mainui.h gui.h)
+elseif(NOT LIBRETRO)
     target_sources(${PROJECT_NAME} PRIVATE
             game_scanner.cpp
             game_scanner.h

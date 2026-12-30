@@ -47,11 +47,16 @@ Option<int, false> UITheme("UITheme", 0);
 
 Option<bool> DSPEnabled("aica.DSPEnabled", false);
 // Deadcast's Threaded Audio (aica.cpp). Off here: only the Flycastrophe libretro core turns it on.
-Option<bool> ThreadedAudio("aica.ThreadedAudio", false);
+#ifdef PANDORY
+constexpr bool PandoryOn = true;	// four slow cores: every thread and shortcut there is
+#else
+constexpr bool PandoryOn = false;
+#endif
+Option<bool> ThreadedAudio("aica.ThreadedAudio", PandoryOn);
 // Deadcast's fast fipr/ftrv and wait-loop skipping (rec_arm64.cpp). Off here: only the Flycastrophe
 // libretro core turns them on.
-Option<bool> FastFipr("dynarec.FastFipr", false);
-Option<bool> IdleLoopSkip("dynarec.IdleLoopSkip", false);
+Option<bool> FastFipr("dynarec.FastFipr", PandoryOn);
+Option<bool> IdleLoopSkip("dynarec.IdleLoopSkip", PandoryOn);
 #if HOST_CPU == CPU_ARM
 Option<int> AudioBufferSize("aica.BufferSize", 5644);	// 128 ms
 #else
@@ -117,8 +122,8 @@ Option<int> AnisotropicFiltering("rend.AnisotropicFiltering", 1);
 Option<int> TextureFiltering("rend.TextureFiltering", 0); // Default
 Option<bool> ThreadedRendering("rend.ThreadedRendering", true);
 // Deadcast's TA parse thread. Off here: only the Flycastrophe libretro core turns it on.
-Option<bool> ParseThread("rend.ParseThread", false);
-Option<bool> TranslucentRegroup("rend.TranslucentRegroup", false);
+Option<bool> ParseThread("rend.ParseThread", PandoryOn);
+Option<bool> TranslucentRegroup("rend.TranslucentRegroup", PandoryOn);
 Option<bool> VblankPacing("");
 Option<bool> DupeFrames("rend.DupeFrames", false);
 Option<int> PerPixelLayers("rend.PerPixelLayers", 32);

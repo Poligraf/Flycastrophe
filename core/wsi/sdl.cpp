@@ -78,7 +78,9 @@ bool SDLGLGraphicsContext::init()
 		window = nullptr;
 		return false;
 	}
+#ifndef PANDORY	// the Pandory DX shows nothing any more once a context was released
 	SDL_GL_MakeCurrent(sdlWindow, NULL);
+#endif
 
 	sdl_update_display_metrics(sdlWindow, SDL_WINDOW_OPENGL);
 

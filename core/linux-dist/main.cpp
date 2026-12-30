@@ -42,8 +42,22 @@ void common_linux_setup();
 
 // Find the user config directory.
 // $HOME/.config/flycast on linux
+#ifdef PANDORY
+// Everything in the emulator's own folder: ./data (PANDORY_DATA: another one)
+static std::string pandoryData()
+{
+	const char *e = getenv("PANDORY_DATA");
+	const std::string dir = std::string(e != nullptr && *e != '\0' ? e : "data") + "/";
+	mkdir(dir.c_str(), 0755);
+	return dir;
+}
+#endif
+
 static std::string find_user_config_dir()
 {
+#ifdef PANDORY
+	return pandoryData();
+#endif
 	std::string xdg_home;
 	if (nowide::getenv("XDG_CONFIG_HOME") != nullptr)
 		// If XDG_CONFIG_HOME is set explicitly, we'll use that instead of $HOME/.config
@@ -73,6 +87,9 @@ static std::string find_user_config_dir()
 // $HOME/.local/share/flycast on linux
 static std::string find_user_data_dir()
 {
+#ifdef PANDORY
+	return pandoryData();
+#endif
 	std::string xdg_home;
 	if (nowide::getenv("XDG_DATA_HOME") != nullptr)
 		// If XDG_DATA_HOME is set explicitly, we'll use that instead of $HOME/.local/share

@@ -551,8 +551,19 @@ Renderer* rend_DirectX9();
 Renderer* rend_DirectX11();
 Renderer* rend_OITDirectX11();
 
+#ifdef PANDORY
+#include "../../../ports/pandory/headless.h"
+#endif
+
 static void rend_create_renderer()
 {
+#ifdef PANDORY
+	if (pandoryHeadless())
+	{
+		renderer = rend_norend();
+		return;
+	}
+#endif
 #ifdef NO_REND
 	renderer	 = rend_norend();
 #else
