@@ -50,6 +50,7 @@ using namespace vixl::aarch32;
 #include "cfg/option.h"
 #include "arm_unwind.h"
 #include "oslib/virtmem.h"
+#include "deadcast/waitloops.h"
 #include "emulator.h"
 
 //#define CANONICALTEST
@@ -99,6 +100,10 @@ struct DynaRBI : RuntimeBlockInfo
 	u32 Relink() override;
 
 	Register T_reg;
+	// the last op of the block, when it leaves the exit's condition in the flags: kept here, for Relink: driver.cpp empties
+	// oplist once the block is compiled
+	bool condInFlags = false;
+	shilop condOp {};
 	Sh4Context& sh4ctx;
 	Sh4CodeBuffer& codeBuffer;
 };
@@ -242,8 +247,7 @@ public:
 			//quick opt here:
 			//peek into reg alloc, store actual sr_T register to relink_data
 #ifndef CANONICALTEST
-			bool last_op_sets_flags = !block->has_jcond && !block->oplist.empty() &&
-					block->oplist.back().rd._reg == reg_sr_T && ccmap.count(block->oplist.back().op);
+			bool last_op_sets_flags = block->condInFlags;
 #else
 			bool last_op_sets_flags = false;
 #endif
@@ -252,7 +256,7 @@ public:
 
 			if (last_op_sets_flags)
 			{
-				shilop op = block->oplist.back().op;
+				shilop op = block->condOp;
 
 				if ((block->BlockType & 1) == 1)
 					CC = ccmap[op];
@@ -269,7 +273,7 @@ public:
 					}
 					else
 					{
-						INFO_LOG(DYNAREC, "SLOW COND PATH %x", block->oplist.empty() ? -1 : block->oplist.back().op);
+						DEBUG_LOG(DYNAREC, "SLOW COND PATH %08x", block->vaddr);
 						loadSh4Reg(r4, reg_sr_T);
 					}
 				}
@@ -2012,104 +2016,44 @@ void Arm32Assembler::compileOp(RuntimeBlockInfo* block, shil_opcode* op, bool op
 				Vstr(d0, MemOperand(r8, op->rd.reg_nofs()));
 			}
 			break;
-		/* fall back to the canonical implementations for better precision
+		// Flycastrophe (Pandory DX): as in rec_arm64.cpp, single precision with FastFipr, else the exact canonical version
 		case shop_fipr:
-			{
-				QRegister _r1 = q0;
-				QRegister _r2 = q0;
-
-				Sub(r0, r8, -op->rs1.reg_nofs());
-				if (op->rs2.reg_nofs() == op->rs1.reg_nofs())
-				{
-					Vldm(r0, NO_WRITE_BACK, DRegisterList(d0, 2));
-				}
-				else
-				{
-					Sub(r1, r8, -op->rs2.reg_nofs());
-					Vldm(r0, NO_WRITE_BACK, DRegisterList(d0, 2));
-					Vldm(r1, NO_WRITE_BACK, DRegisterList(d2, 2));
-					_r2 = q1;
-				}
-
-#if 1
-				//VFP
-				SRegister fs2 = _r2.Is(q0) ? s0 : s4;
-
-				Vmul(reg.mapFReg(op->rd), s0, fs2);
-				Vmla(reg.mapFReg(op->rd), s1, SRegister(fs2.GetCode() + 1));
-				Vmla(reg.mapFReg(op->rd), s2, SRegister(fs2.GetCode() + 2));
-				Vmla(reg.mapFReg(op->rd), s3, SRegister(fs2.GetCode() + 3));
-#else			
-				Vmul(q0, _r1, _r2);
-				Vpadd(d0, d0, d1);
-				Vadd(reg.mapFReg(op->rd), f0, f1);
-#endif
+			if (!config::FastFipr) {
+				shil_chf[op->op](op);
+				break;
 			}
+			Sub(r0, r8, -op->rs1.reg_nofs());
+			Vldm(r0, NO_WRITE_BACK, DRegisterList(d0, 2));
+			if (op->rs2.reg_nofs() == op->rs1.reg_nofs())
+				Vmul(F32, q0, q0, q0);
+			else
+			{
+				Sub(r1, r8, -op->rs2.reg_nofs());
+				Vldm(r1, NO_WRITE_BACK, DRegisterList(d2, 2));
+				Vmul(F32, q0, q0, q1);
+			}
+			Vpadd(F32, d0, d0, d1);
+			Vadd(F32, reg.mapFReg(op->rd), s0, s1);
 			break;
 
 		case shop_ftrv:
-			{
-				Register rdp = r1;
-				Sub(r2, r8, -op->rs2.reg_nofs());
-				Sub(r1, r8, -op->rs1.reg_nofs());
-				if (op->rs1.reg_nofs() != op->rd.reg_nofs())
-				{
-					rdp = r0;
-					Sub(r0, r8, -op->rd.reg_nofs());
-				}
-	
-#if 1
-				//f0,f1,f2,f3	  : vin
-				//f4,f5,f6,f7     : out
-				//f8,f9,f10,f11   : mtx temp
-				//f12,f13,f14,f15 : mtx temp
-				//(This is actually faster than using neon)
-
-				Vldm(r2, WRITE_BACK, DRegisterList(d4, 2));
-				Vldm(r1, NO_WRITE_BACK, DRegisterList(d0, 2));
-
-				Vmul(s4, vixl::aarch32::s8, s0);
-				Vmul(s5, s9, s0);
-				Vmul(s6, s10, s0);
-				Vmul(s7, s11, s0);
-				
-				Vldm(r2, WRITE_BACK, DRegisterList(d6, 2));
-
-				Vmla(s4, s12, s1);
-				Vmla(s5, s13, s1);
-				Vmla(s6, s14, s1);
-				Vmla(s7, s15, s1);
-
-				Vldm(r2, WRITE_BACK, DRegisterList(d4, 2));
-
-				Vmla(s4, vixl::aarch32::s8, s2);
-				Vmla(s5, s9, s2);
-				Vmla(s6, s10, s2);
-				Vmla(s7, s11, s2);
-
-				Vldm(r2, NO_WRITE_BACK, DRegisterList(d6, 2));
-
-				Vmla(s4, s12, s3);
-				Vmla(s5, s13, s3);
-				Vmla(s6, s14, s3);
-				Vmla(s7, s15, s3);
-
-				Vstm(rdp, NO_WRITE_BACK, DRegisterList(d2, 2));
-#else
-				//this fits really nicely to NEON !
-				// TODO
-				Vldm(d16,r2,8);
-				Vldm(d0,r1,2);
-
-				Vmla(q2,q8,d0,0);
-				Vmla(q2,q9,d0,1);
-				Vmla(q2,q10,d1,0);
-				Vmla(q2,q11,d1,1);
-				Vstm(d4,rdp,2);
-#endif
+			if (!config::FastFipr) {
+				shil_chf[op->op](op);
+				break;
 			}
+			// rd[i] = sum over j of rs1[j] * rs2[j * 4 + i]: the lanes are the four results
+			Sub(r1, r8, -op->rs1.reg_nofs());
+			Sub(r2, r8, -op->rs2.reg_nofs());
+			Vldm(r1, NO_WRITE_BACK, DRegisterList(d0, 2));
+			Vldm(r2, NO_WRITE_BACK, DRegisterList(d16, 8));
+			Vmul(F32, q1, q8, d0, 0);
+			Vmla(F32, q1, q9, DRegisterLane(d0, 1));
+			Vmla(F32, q1, q10, DRegisterLane(d1, 0));
+			Vmla(F32, q1, q11, DRegisterLane(d1, 1));
+			if (op->rd.reg_nofs() != op->rs1.reg_nofs())
+				Sub(r1, r8, -op->rd.reg_nofs());
+			Vstm(r1, NO_WRITE_BACK, DRegisterList(d2, 2));
 			break;
-			*/
 		case shop_frswap:
 			Sub(r0, r8, -op->rs1.reg_nofs());
 			Sub(r1, r8, -op->rd.reg_nofs());
@@ -2163,8 +2107,11 @@ void Arm32Assembler::compile(RuntimeBlockInfo* block, bool force_checks, bool op
 
 	u8* blk_start = GetCursorAddress<u8 *>();
 
-	//pre-load the first reg alloc operations, for better efficiency ..
-	if (!block->oplist.empty())
+	// Deadcast: a known wait loop goes by without running while nothing changes (deadcast/waitloops.cpp)
+	const deadcast::WaitLoopHook waitLoop = config::IdleLoopSkip ? deadcast::waitLoopHook(block) : nullptr;
+
+	//pre-load the first reg alloc operations, for better efficiency .. (not before the wait loop's: it may change the registers)
+	if (!block->oplist.empty() && waitLoop == nullptr)
 		reg.OpBegin(&block->oplist[0], 0);
 
 	// block checks
@@ -2241,6 +2188,12 @@ void Arm32Assembler::compile(RuntimeBlockInfo* block, bool force_checks, bool op
 	}
 	Str(r1, MemOperand(r8, ctxOffset(cycle_counter)));
 
+	if (waitLoop != nullptr)
+	{
+		Mov(r0, block->vaddr);
+		call((void *)waitLoop);
+	}
+
 	//compile the block's opcodes
 	shil_opcode* op;
 	for (size_t i = 0; i < block->oplist.size(); i++)
@@ -2249,7 +2202,7 @@ void Arm32Assembler::compile(RuntimeBlockInfo* block, bool force_checks, bool op
 		
 		op->host_offs = GetCursorOffset();
 
-		if (i != 0)
+		if (i != 0 || waitLoop != nullptr)
 			reg.OpBegin(op, i);
 
 		compileOp(block, op, optimise);
@@ -2273,6 +2226,13 @@ void Arm32Assembler::compile(RuntimeBlockInfo* block, bool force_checks, bool op
 	block->relink_offset = GetCursorOffset();
 	block->relink_data = 0;
 
+	{
+		DynaRBI *rbi = (DynaRBI *)block;
+		rbi->condInFlags = !block->has_jcond && !block->oplist.empty()
+				&& block->oplist.back().rd._reg == reg_sr_T && ccmap.count(block->oplist.back().op) != 0;
+		if (rbi->condInFlags)
+			rbi->condOp = block->oplist.back().op;
+	}
 	relinkBlock((DynaRBI *)block);
 	Finalize();
 	codeBuffer.advance(GetCursorOffset());
