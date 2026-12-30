@@ -572,7 +572,7 @@ void pandoryAfterEvents()
 	static u32 mine[2];
 	static bool stickMine[2];
 	const u32 now = SDL_GetTicks();
-	const bool arcade = settings.platform.isArcade();
+	const bool arcade = !gui_is_open() && settings.platform.isArcade();	// while a game loads, the loader's thread sets it
 	if (gui_is_open())
 		last = now;
 	else if (menuWanted)
