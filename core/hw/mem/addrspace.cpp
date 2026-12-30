@@ -499,7 +499,7 @@ bool reserve()
 		return true;
 
 	virtmem::init((void**)&ram_base, (void**)&p_sh4rcb, RAM_SIZE_MAX + VRAM_SIZE_MAX + ARAM_SIZE_MAX + elan::ERAM_SIZE_MAX + OCR_SIZE);
-	if (ram_base != nullptr && window == nullptr)
+	if (sizeof(void *) > 4 && ram_base != nullptr && window == nullptr)	// no room for 4 GB on 32-bit hosts
 		window = (u8 *)virtmem::reserve_space(WindowSize);
 	return true;
 }

@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#if UINTPTR_MAX > 0xffffffffu
 namespace mmuwin
 {
 namespace
@@ -231,3 +232,24 @@ void unprotectAll()
 }
 
 }
+
+#else	// 32-bit hosts have no room for 4 GB windows: there is never a current one, and the callers do without
+
+namespace mmuwin
+{
+u8 *current;
+
+bool init() { return false; }
+void term() {}
+void switchAsid(u32) {}
+void flushAll() {}
+bool inWindow(const void *, u32&) { return false; }
+void mapPage(u32, u32) {}
+bool isMapped(u32) { return false; }
+void protectRamPage(u32, bool) {}
+void unprotectAll() {}
+void flushDispatch() {}
+uintptr_t *codeLut() { return nullptr; }
+}
+
+#endif
