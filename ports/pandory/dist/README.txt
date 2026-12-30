@@ -54,7 +54,9 @@ FILES IT MAKES IN pandory/flycastrophe/
   data/               memory cards (your saves), settings, *.blocks (translated
                       code; may be deleted)
 
-SWITCHES (add in front of ./"$BIN_NAME" in roms_pandory/scripts/flycastrophe.sh)
+SWITCHES, in a text file named "switches" beside the program, one a line, each
+with "export " in front, for example: export PANDORY_FRAMESKIP=0
+  PANDORY_DIRECT=0          each picture through a texture first, as Flycast does
   FLYCASTROPHE_PERF=0       no speed lines in the log
   PANDORY_FRAMESKIP=0       draws every picture (1 some, 2 the usual)
   PANDORY_GAMES=<folder>    another folder with games

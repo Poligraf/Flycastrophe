@@ -311,6 +311,10 @@ struct gl_ctx
 		std::unique_ptr<GlFramebuffer> framebuffer;
 	} videorouting;
 
+	// Pandory DX: this frame is drawn straight to the window (renderFrame), upside down compared to the off-screen target, which
+	// renderLastFrame turns around: on a tile GPU that copy is a second pass over the whole screen
+	bool direct = false;
+
 	std::unique_ptr<GlQuadDrawer> quadDrawer;
 	const char *gl_version;
 	const char *glsl_version_header;

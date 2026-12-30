@@ -107,6 +107,8 @@ static void SetBaseClipping()
 static TileClipping setTileClip(u32 tileclip, Rect& rect)
 {
 	TileClipping clipmode = gl.matrices.getTileClip(tileclip, rect);
+	if (gl.direct)
+		rect.origin.y = settings.display.height - rect.origin.y - rect.size.y;
 	if (clipmode == TileClipping::Outside)
 	{
 		glcache.Enable(GL_SCISSOR_TEST);

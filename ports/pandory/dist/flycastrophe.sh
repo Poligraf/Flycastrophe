@@ -40,6 +40,8 @@ for D in /sys/class/devfreq/*; do
 done
 # A folder with your games elsewhere on the card: PANDORY_GAMES=/media/usb0/roms/dreamcast (and the like) in front of ./"$BIN_NAME".
 # FLYCASTROPHE_PERF=1 logs a line a second: speed, pictures, what each thread did.
+# Switches can also stand in a file "switches" beside the program, one a line: export PANDORY_FRAMESKIP=0
+[ -f switches ] && . ./switches && echo "switches: $(grep -v '^#' switches | tr '\n' ' ')" >> "$LOG"
 # The log goes through a pipe: the card is slow to write, and the game must not wait for it.
 RC="/tmp/flycastrophe.rc.$$"
 rm -f "$RC"

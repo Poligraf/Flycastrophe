@@ -1218,6 +1218,9 @@ static void hashFrame(int width, int height)
 	pixels.resize((size_t)width * height * 4);
 	glPixelStorei(GL_PACK_ALIGNMENT, 1);
 	glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+	if (gl.direct)	// as the off-screen target has it
+		for (int y = 0; y < height / 2; y++)
+			std::swap_ranges(&pixels[y * width * 4], &pixels[(y + 1) * width * 4], &pixels[(height - 1 - y) * width * 4]);
 	start();
 	mixBytes(pixels.data(), pixels.size());
 	NOTICE_LOG(RENDERER, "Flycastrophe glhash: in %016llx out %016llx", (unsigned long long)input, (unsigned long long)h);
@@ -1254,6 +1257,23 @@ static void hashFrame(int width, int height)
 	}
 }
 
+// a frame of the window's own size needs no off-screen target
+static bool drawsToWindow(int width, int height)
+{
+#ifdef PANDORY
+	static const bool on = getenv("PANDORY_DIRECT") == nullptr || atoi(getenv("PANDORY_DIRECT")) != 0;
+	if (!on || config::EmulateFramebuffer || config::Rotate90 || width != settings.display.width || height != settings.display.height)
+		return false;
+	float shiftX, shiftY;
+	getVideoShift(shiftX, shiftY);
+	int dx = 0, dy = 0;
+	getWindowboxDimensions(width, height, getOutputFramebufferAspectRatio(), dx, dy, false);
+	return shiftX == 0 && shiftY == 0 && dx == 0 && dy == 0;
+#else
+	return false;
+#endif
+}
+
 bool OpenGLRenderer::renderFrame(int width, int height)
 {
 	if (!config::EmulateFramebuffer)
@@ -1273,6 +1293,13 @@ bool OpenGLRenderer::renderFrame(int width, int height)
 
 	gl.matrices.CalcMatrices(gl.rendContext, width, height);
 	ShaderUniforms.ndcMat = gl.matrices.GetNormalMatrix();
+	gl.direct = !is_rtt && drawsToWindow(width, height);
+	if (gl.direct)
+		for (int i = 0; i < 4; i++)
+			ShaderUniforms.ndcMat[i][1] = -ShaderUniforms.ndcMat[i][1];
+#ifdef PANDORY
+	glFrontFace(gl.direct ? GL_CW : GL_CCW);
+#endif
 
 	ShaderUniforms.depth_coefs[0] = 2.f / vtx_max_fZ;
 	ShaderUniforms.depth_coefs[1] = -1.f;
@@ -1368,7 +1395,12 @@ bool OpenGLRenderer::renderFrame(int width, int height)
 			glViewport(0, 0, width, height);
 		}
 #else
-		if (init_output_framebuffer(width, height) == 0)
+		if (gl.direct)
+		{
+			glBindFramebuffer(GL_FRAMEBUFFER, gl.ofbo.origFbo);
+			glViewport(0, 0, width, height);
+		}
+		else if (init_output_framebuffer(width, height) == 0)
 			return false;
 #endif
 	}
@@ -1394,7 +1426,7 @@ bool OpenGLRenderer::renderFrame(int width, int height)
 	const bool unclipped = clearClip.origin.x == 0 && clearClip.origin.y == 0
 			&& clearClip.size.x >= (int)gl.rendContext->framebufferWidth
 			&& clearClip.size.y >= (int)gl.rendContext->framebufferHeight;
-	if (is_rtt || gl.rendContext->clearFramebuffer || unclipped)
+	if (is_rtt || gl.rendContext->clearFramebuffer || unclipped || gl.direct)	// the window's buffers do not keep the last frame
 		glClear(GL_COLOR_BUFFER_BIT);
 	//move vertex to gpu
 	//Main VBO
@@ -1417,7 +1449,7 @@ bool OpenGLRenderer::renderFrame(int width, int height)
 
 	Rect scissor = gl.matrices.getBaseScissor();
 	ShaderUniforms.base_clipping.x = scissor.origin.x;
-	ShaderUniforms.base_clipping.y = scissor.origin.y;
+	ShaderUniforms.base_clipping.y = gl.direct ? height - scissor.origin.y - scissor.size.y : scissor.origin.y;
 	ShaderUniforms.base_clipping.width = scissor.size.x;
 	ShaderUniforms.base_clipping.height = scissor.size.y;
 	if (is_rtt) {
@@ -1456,7 +1488,8 @@ bool OpenGLRenderer::renderFrame(int width, int height)
 		gl.ofbo.aspectRatio = getOutputFramebufferAspectRatio();
 #ifndef LIBRETRO
 		gl.ofbo2.ready = false;
-		renderLastFrame();
+		if (!gl.direct)
+			renderLastFrame();
 #endif
 	}
 	GlVertexArray::unbind();

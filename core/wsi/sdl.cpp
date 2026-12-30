@@ -51,6 +51,10 @@ bool SDLGLGraphicsContext::init()
 	SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
 	SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
 	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+#ifdef PANDORY	// frames are drawn straight to the window (gles.cpp, drawsToWindow)
+	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+	SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+#endif
 
 	if (!sdl_recreate_window(SDL_WINDOW_OPENGL))
 		return false;

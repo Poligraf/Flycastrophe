@@ -822,7 +822,16 @@ class PandoryDriver : public ImGuiDriver
 	{
 		if (frame) {
 			testShot();
+			const u64 from = SDL_GetPerformanceCounter();
 			GLGraphicsContext::Instance()->swap();
+			swapTicks += SDL_GetPerformanceCounter() - from;
+			// how long the swaps wait for the graphics chip, every 5 seconds
+			static const bool say = envInt("FLYCASTROPHE_PERF", 0) != 0;
+			if (++swaps >= 300 && say) {
+				NOTICE_LOG(COMMON, "swap: %.1f ms each, %s", swapTicks * 1000.0 / SDL_GetPerformanceFrequency() / swaps, gl.direct ? "drawn to the window" : "through a texture");
+				swaps = 0;
+				swapTicks = 0;
+			}
 		}
 		frame = false;
 	}
@@ -830,6 +839,8 @@ class PandoryDriver : public ImGuiDriver
 	ImTextureID updateTexture(const std::string&, const u8 *, int, int, bool) override { return {}; }
 	void deleteTexture(const std::string&) override {}
 	bool frame = false;
+	u64 swapTicks = 0;
+	int swaps = 0;
 };
 }
 
