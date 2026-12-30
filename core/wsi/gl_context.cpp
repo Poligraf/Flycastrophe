@@ -52,6 +52,10 @@ void GLGraphicsContext::findGLVersion()
 	{
 		glGetIntegerv(GL_MINOR_VERSION, &minorVersion);
 	}
+#ifdef PANDORY	// the Mali-400 has 2.0: tests on a PC go the same way
+	majorVersion = 2;
+	minorVersion = 0;
+#endif
 	const char *version = (const char *)glGetString(GL_VERSION);
 	_isGLES = !strncmp(version, "OpenGL ES", 9);
 	INFO_LOG(RENDERER, "OpenGL version: %s", version);

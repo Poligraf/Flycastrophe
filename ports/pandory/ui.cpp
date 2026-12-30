@@ -772,6 +772,29 @@ std::string gui_getCurGameBoxartUrl() { return {}; }
 // ---- the picture's way to the screen
 namespace
 {
+// PANDORY_SHOT=<folder>, PANDORY_SHOT_AT=<seconds,seconds,...>: the screen as .ppm files, for tests on a PC (glReadPixels fails on the box)
+void testShot()
+{
+	static const char *dir = getenv("PANDORY_SHOT"), *next = getenv("PANDORY_SHOT_AT");
+	if (dir == nullptr || next == nullptr || *next == '\0' || SDL_GetTicks() < (u32)atoi(next) * 1000)
+		return;
+	const int w = settings.display.width, h = settings.display.height;
+	std::vector<u8> px(w * h * 4);
+	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	glPixelStorei(GL_PACK_ALIGNMENT, 1);
+	glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+	if (FILE *f = fopen((std::string(dir) + "/" + std::to_string(atoi(next)) + ".ppm").c_str(), "wb"))
+	{
+		fprintf(f, "P6 %d %d 255\n", w, h);
+		for (int y = h - 1; y >= 0; y--)
+			for (int x = 0; x < w; x++)
+				fwrite(&px[(y * w + x) * 4], 1, 3, f);
+		fclose(f);
+	}
+	next = strchr(next, ',');
+	next = next != nullptr ? next + 1 : "";
+}
+
 class PandoryDriver : public ImGuiDriver
 {
 	void newFrame() override {}
@@ -779,8 +802,10 @@ class PandoryDriver : public ImGuiDriver
 	void setFrameRendered() override { frame = true; }
 	void present() override
 	{
-		if (frame)
+		if (frame) {
+			testShot();
 			GLGraphicsContext::Instance()->swap();
+		}
 		frame = false;
 	}
 	ImTextureID getTexture(const std::string&) override { return {}; }
