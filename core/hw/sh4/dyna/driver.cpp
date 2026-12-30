@@ -15,7 +15,11 @@
 
 #if FEAT_SHREC != DYNAREC_NONE
 
+#if HOST_CPU == CPU_ARM
+constexpr u32 CODE_SIZE = 10_MB;	// it sits in .text, and a 32-bit ARM branch reaches 32 MB
+#else
 constexpr u32 CODE_SIZE = 32_MB;	// Flycastrophe: 10 MB filled in five minutes of SA2 (dead and live code), and emptying it stalled the game for 0.8 s
+#endif
 constexpr u32 TEMP_CODE_SIZE = 1_MB;
 constexpr u32 FULL_SIZE = CODE_SIZE + TEMP_CODE_SIZE;
 DECLARE_CODE_CACHE(SH4_TCB, FULL_SIZE)

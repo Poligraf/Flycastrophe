@@ -106,6 +106,9 @@ public:
 	virtual bool rewrite(host_context_t& context, void *faultAddress) = 0;
 	// Deadcast: a store of translated code through the window, faulting, sent to its stub for good; false for any other
 	virtual bool storeToStub(host_context_t& context, void *faultAddress) { return false; }
+	// whether it has storeToStub: if not, a page a game writes to next to its code stays unprotected and its blocks check
+	// their code (bm_RamWriteAccess), else every write would throw all of the page's blocks away again
+	virtual bool hasStoreToStub() const { return false; }
 	// Allocate a new block information structure.
 	virtual RuntimeBlockInfo *allocateBlock() {
 		return new RuntimeBlockInfo();

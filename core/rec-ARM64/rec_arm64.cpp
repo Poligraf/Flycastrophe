@@ -3885,6 +3885,7 @@ public:
 			bm_DiscardBlock(block.get());
 	}
 
+	bool hasStoreToStub() const override { return true; }
 	bool storeToStub(host_context_t &context, void *faultAddress) override
 	{
 		if (codeBuffer == nullptr || mmu_enabled() || addrspace::windowToMap(faultAddress) == nullptr)

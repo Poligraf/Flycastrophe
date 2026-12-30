@@ -819,7 +819,7 @@ void bm_RamWriteAccess(u32 addr)
 		return;
 	}
 	// Deadcast: without the MMU, the next block compiled there locks the page again (SetProtectedFlags)
-	if (mmu_enabled())
+	if (mmu_enabled() || !sh4Dynarec->hasStoreToStub())
 		unprotected_pages[addr / PAGE_SIZE] = true;
 	else
 		bmStatCodeWrites++;
