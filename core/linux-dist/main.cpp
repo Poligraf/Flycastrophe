@@ -187,6 +187,9 @@ static std::vector<std::string> find_system_config_dirs()
 static std::vector<std::string> find_system_data_dirs()
 {
 	std::vector<std::string> dirs;
+#ifdef PANDORY	// and the BIOS files of the Reicast port, if that is on the card
+	return { "data/", "../reicast/data/" };
+#endif
 
 	std::string xdg_home;
 	if (nowide::getenv("XDG_DATA_HOME") != nullptr)

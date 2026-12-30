@@ -21,11 +21,13 @@
 #include <SDL.h>
 #include <algorithm>
 #include <atomic>
+#include <csignal>
 #include <cstdarg>
 #include <functional>
 #include <future>
 #include <mutex>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <vector>
 
 GuiState gui_state = GuiState::Main;
@@ -225,10 +227,6 @@ bool endsWith(const std::string& s, const char *e) {
 	const size_t n = strlen(e);
 	return s.size() > n && !strcasecmp(s.c_str() + s.size() - n, e);
 }
-std::string gamesFolder() {
-	const char *e = getenv("PANDORY_GAMES");
-	return e != nullptr && *e != '\0' ? e : "games";
-}
 // an arcade set is known by its file name
 const char *arcadeName(const std::string& set)
 {
@@ -278,10 +276,16 @@ std::string lastGameFile() {
 void scanGames()
 {
 	games.clear();
-	findGames(gamesFolder(), 0);
+	const char *e = getenv("PANDORY_GAMES");
+	if (e != nullptr && *e != '\0')
+		findGames(e, 0);
+	else {
+		findGames("games", 0);
+		findGames("../reicast/games", 0);	// the Reicast port's, if it is on the card
+	}
 	std::sort(games.begin(), games.end());
 	scanned = true;
-	NOTICE_LOG(COMMON, "games: %d in %s", (int)games.size(), gamesFolder().c_str());
+	NOTICE_LOG(COMMON, "games: %d", (int)games.size());
 	if (FILE *f = fopen(lastGameFile().c_str(), "r"))
 	{
 		char b[512];
@@ -487,6 +491,15 @@ bool drawMessage()
 	return true;
 }
 
+// asked to end from outside: as QUIT in the menu; the second time at once
+volatile sig_atomic_t endAsked;
+void onEnd(int)
+{
+	if (endAsked)
+		_exit(1);
+	endAsked = 1;
+}
+
 void onVblank(Event, void *) {
 	vblanks.fetch_add(1, std::memory_order_relaxed);
 }
@@ -512,8 +525,11 @@ void testKeys()
 
 // ---- called by core/sdl/sdl.cpp
 
-void pandoryBeforeEvents() {
+void pandoryBeforeEvents()
+{
 	testKeys();
+	if (endAsked && !leaving)
+		quit();
 }
 
 bool pandoryEvent(const SDL_Event& event)
@@ -601,6 +617,8 @@ void pandoryAfterEvents()
 
 void gui_init()
 {
+	signal(SIGTERM, onEnd);
+	signal(SIGINT, onEnd);
 	EventManager::listen(Event::VBlank, onVblank);
 	opt.volume = std::clamp(envInt("PANDORY_VOLUME", opt.volume), 0, 100);
 	loadOptions("default");

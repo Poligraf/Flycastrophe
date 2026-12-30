@@ -1,0 +1,1 @@
+Your own Dreamcast BIOS files go here: dc_boot.bin (or dc_bios.bin) and dc_flash.bin. For arcade games: naomi.zip, awbios.zip.

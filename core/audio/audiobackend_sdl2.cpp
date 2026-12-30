@@ -95,6 +95,21 @@ public:
 
 		// Try 44.1KHz which should be faster since it's native.
 		audiodev = SDL_OpenAudioDevice(NULL, 0, &wav_spec, &out_spec, 0);
+#ifdef PANDORY
+		// The box's card can be busy for a moment after the menu. AUDIODEV (the launcher sets "internal") a few times, then SDL's default
+		for (int i = 0; audiodev == 0 && i < 8; i++)
+		{
+			WARN_LOG(AUDIO, "audio: %s (AUDIODEV %s)", SDL_GetError(), getenv("AUDIODEV") != nullptr ? getenv("AUDIODEV") : "not set");
+			if (i == 5)
+				unsetenv("AUDIODEV");
+			SDL_Delay(200);
+			audiodev = SDL_OpenAudioDevice(NULL, 0, &wav_spec, &out_spec, 0);
+		}
+		if (audiodev != 0)
+			NOTICE_LOG(AUDIO, "audio: opened, %d Hz, %d channels, %d bits, %d frames a buffer, room for %u (%s, AUDIODEV %s)", out_spec.freq, out_spec.channels,
+					SDL_AUDIO_BITSIZE(out_spec.format), out_spec.samples, sample_buffer_size, SDL_GetCurrentAudioDriver(),
+					getenv("AUDIODEV") != nullptr ? getenv("AUDIODEV") : "not set");
+#endif
 		if (audiodev == 0)
 		{
 			INFO_LOG(AUDIO, "SDL2: SDL_OpenAudioDevice failed: %s", SDL_GetError());

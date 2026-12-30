@@ -730,6 +730,8 @@ bool sdl_update_display_metrics(SDL_Window *window, u32 windowFlags)
 
 static inline void get_window_state()
 {
+	if (window == nullptr)
+		return;
 	u32 flags = SDL_GetWindowFlags(window);
 	window_fullscreen = flags & SDL_WINDOW_FULLSCREEN_DESKTOP;
 	window_maximized = flags & SDL_WINDOW_MAXIMIZED;
@@ -1066,7 +1068,8 @@ void sdl_window_destroy()
 	}
 #endif
 	termRenderApi();
-	SDL_DestroyWindow(window);
+	if (window != nullptr)
+		SDL_DestroyWindow(window);
 	window = nullptr;
 	SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }

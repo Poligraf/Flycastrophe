@@ -1,0 +1,1 @@
+Your own games go here: .chd .cue .gdi .cdi for the Dreamcast, .zip for Naomi and Atomiswave.

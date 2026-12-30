@@ -1051,7 +1051,7 @@ add_subdirectory(core/audio)
 # Deadcast's dynarec support files (FLYCASTROPHE.md): wait loops, MMU windows, profiler
 add_subdirectory(core/deadcast)
 if(PANDORY)
-	target_sources(${PROJECT_NAME} PRIVATE ports/pandory/headless.cpp ports/pandory/headless.h ports/pandory/ui.cpp ports/pandory/ui.h ports/pandory/pandory_keys.h)
+	target_sources(${PROJECT_NAME} PRIVATE ports/pandory/crash_note.cpp ports/pandory/headless.cpp ports/pandory/headless.h ports/pandory/ui.cpp ports/pandory/ui.h ports/pandory/pandory_keys.h)
 endif()
 add_subdirectory(core/reios)
 add_subdirectory(core/achievements)
