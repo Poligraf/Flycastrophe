@@ -26,6 +26,14 @@
 //
 // Check if a vertex has NaN or huge x,y,z values
 //
+#ifdef PANDORY
+#include "ta_join.h"
+#else
+static bool joinable(const PolyParam& a, const PolyParam& b) {
+	return a.equivalentIgnoreCullingDirection(b);
+}
+#endif
+
 static bool is_vertex_inf(const Vertex& vtx)
 {
 	// manic panic ghosts needs 1.0e25f for x and y
@@ -139,7 +147,7 @@ void sortTriangles(rend_context& ctx, RenderPass& pass, const RenderPass& previo
 		{
 			const PolyParam& curPoly = pp_base[triangleList[k].pid];
 			const PolyParam& prevPoly = pp_base[triangleList[k - 1].pid];
-			if (curPoly.equivalentIgnoreCullingDirection(prevPoly)
+			if (joinable(curPoly, prevPoly)
 					&& (curPoly.isp.CullMode < 2 || curPoly.isp.CullMode == prevPoly.isp.CullMode))
 				triangleList[k].pid = triangleList[k - 1].pid;
 		}
@@ -740,7 +748,11 @@ void makeIndex(std::vector<PolyParam>& polys, int first, int end, bool merge, re
 		if (merge
 				&& last_poly != nullptr
 				&& last_poly->count != 0
-				&& poly->equivalentIgnoreCullingDirection(*last_poly))
+				&& joinable(*poly, *last_poly)
+#ifdef PANDORY
+				&& last_poly != ctx.global_param_op.data()	// the background plane stays alone (depth_split.h)
+#endif
+				)
 		{
 			const u32 last_vtx = ctx.idx[last_poly->first + last_poly->count - 1];
 			ctx.idx.push_back(last_vtx);

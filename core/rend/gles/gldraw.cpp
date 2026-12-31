@@ -150,16 +150,35 @@ void SetGPState(const PolyParam* gp,u32 cflip=0)
 			gpuPalette = 2; // force linear
 	}
 
+	bool useAlpha = gp->tsp.UseAlpha, ignoreTexA = gp->tsp.IgnoreTexA, offset = gp->pcw.Offset, gouraud = gp->pcw.Gouraud;
+	u32 shadInstr = gp->tsp.ShadInstr;
+	bool bumpMap = gp->tcw.PixelFmt == PixelBumpMap;
+#ifdef PANDORY
+	// one program for polygons that differ only in bits the GLES 2 shader does not use (hw/pvr/ta_join.h)
+	static const bool oldPrograms = getenv("PANDORY_OLDJOIN") != nullptr;
+	if (!oldPrograms && !gp->isNaomi2())
+	{
+		gouraud = true;
+		if (!gp->pcw.Texture)
+		{
+			shadInstr = 0;
+			ignoreTexA = bumpMap = false;
+			offset = offset && fog_ctrl == 1;
+		}
+		else if (shadInstr < 2)
+			useAlpha = true;		// the texture's alpha replaces it
+	}
+#endif
 	CurrentShader = GetProgram(Type == ListType_Punch_Through ? true : false,
 								  clipmode == TileClipping::Inside,
 								  gp->pcw.Texture,
-								  gp->tsp.UseAlpha,
-								  gp->tsp.IgnoreTexA,
-								  gp->tsp.ShadInstr,
-								  gp->pcw.Offset,
+								  useAlpha,
+								  ignoreTexA,
+								  shadInstr,
+								  offset,
 								  fog_ctrl,
-								  gp->pcw.Gouraud,
-								  gp->tcw.PixelFmt == PixelBumpMap,
+								  gouraud,
+								  bumpMap,
 								  color_clamp,
 								  trilinear_alpha != 1.f,
 								  gpuPalette,
