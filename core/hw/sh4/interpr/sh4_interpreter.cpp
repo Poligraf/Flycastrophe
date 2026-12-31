@@ -53,7 +53,7 @@ void Sh4Interpreter::Run()
 
 					ExecuteOpcode(op);
 				} while (ctx->cycle_counter > 0);
-				ctx->cycle_counter += SH4_TIMESLICE;
+				ctx->cycle_counter += sh4Slice;
 				UpdateSystem_INTC();
 			} catch (const SH4ThrownException& ex) {
 				Do_Exception(ex.epc, ex.expEvn);

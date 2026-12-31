@@ -51,10 +51,11 @@ int envInt(const char *name, int def)
 }
 
 // ---- settings: <data>/settings/default.cfg, then <data>/settings/<game>.cfg
-struct Options { int volume = 100, buttons = 0, stick = 0, frameskip = 2, shadows = 1, sort = 0, speed = 0; } opt;
+struct Options { int volume = 100, buttons = 0, stick = 0, frameskip = 2, shadows = 1, sort = 0, speed = 0, full = 1; } opt;
 const struct { const char *name; int Options::*value; int max; } OptionList[] = {
 	{ "volume", &Options::volume, 100 }, { "buttons", &Options::buttons, pandory::LayoutCount - 1 }, { "stick", &Options::stick, pandory::StickCount - 1 },
 	{ "frameskip", &Options::frameskip, 2 }, { "shadows", &Options::shadows, 1 }, { "sort", &Options::sort, 1 }, { "speed", &Options::speed, 1 },
+	{ "full_speed", &Options::full, 1 },
 };
 std::string settingsFile(const std::string& name) {
 	return get_writable_data_path("settings/" + name + ".cfg");
@@ -91,6 +92,7 @@ void applyOptions()
 	config::AutoSkipFrame.set(opt.frameskip);
 	config::ModifierVolumes.set(opt.shadows != 0);
 	config::PerStripSorting.set(opt.sort == 0);
+	pandory::fullSpeed = opt.full != 0;
 }
 
 // ---- text: one 128x64 alpha texture of the 96 characters, two triangles a character, on a 640x480 screen
@@ -364,7 +366,7 @@ void drawList()
 void drawMenu()
 {
 	using namespace pandory;
-	enum { Resume, Volume, Buttons, Joystick, Skip, Shadows, Sort, Speed, List, Quit, Count };
+	enum { Resume, Volume, Buttons, Joystick, Skip, Full, Shadows, Sort, Speed, List, Quit, Count };
 	static const char *const buttonNames[] = { "NORMAL", "FIGHTING", "DRIVING" };
 	static const char *const padNames[] = { "A  B  X  Y  L  R", "X  Y  L  A  B  R", "R  L  A  B  X  Y" };
 	static const char *const stickNames[] = { "PAD AND STICK", "PAD", "ANALOG STICK" };
@@ -389,6 +391,7 @@ void drawMenu()
 		case Buttons: opt.buttons = (opt.buttons + LayoutCount + d) % LayoutCount; break;
 		case Joystick: opt.stick = (opt.stick + StickCount + d) % StickCount; break;
 		case Skip: opt.frameskip = (opt.frameskip + 3 + d) % 3; break;
+		case Full: opt.full ^= 1; break;
 		case Shadows: opt.shadows ^= 1; break;
 		case Sort: opt.sort ^= 1; break;
 		case Speed: opt.speed ^= 1; break;
@@ -422,6 +425,7 @@ void drawMenu()
 	snprintf(v[Buttons], 40, "BUTTONS       %s", arcade ? "THE MACHINE'S OWN" : buttonNames[opt.buttons]);
 	snprintf(v[Joystick], 40, "JOYSTICK IS   %s", stickNames[opt.stick]);
 	snprintf(v[Skip], 40, "FRAME SKIP    %s", skipNames[opt.frameskip]);
+	snprintf(v[Full], 40, "KEEP FULL SPEED  %s", opt.full ? "ON" : "OFF");
 	snprintf(v[Shadows], 40, "SHADOWS       %s", opt.shadows ? "ON" : "OFF");
 	snprintf(v[Sort], 40, "TRANSPARENCY  %s", opt.sort ? "EXACT" : "FAST");
 	snprintf(v[Speed], 40, "SHOW SPEED    %s", opt.speed ? "ON" : "OFF");
@@ -447,8 +451,8 @@ void drawLoading()
 			loading.get();
 			applyOptions();
 			gui_setState(GuiState::Closed);
-			NOTICE_LOG(COMMON, "game: %s (volume %d, buttons %d, stick %d, frame skip %d, shadows %d, sort %d)", gameName.c_str(), opt.volume,
-					opt.buttons, opt.stick, opt.frameskip, opt.shadows, opt.sort);
+			NOTICE_LOG(COMMON, "game: %s (volume %d, buttons %d, stick %d, frame skip %d, shadows %d, sort %d, full speed %d)", gameName.c_str(), opt.volume,
+					opt.buttons, opt.stick, opt.frameskip, opt.shadows, opt.sort, opt.full);
 		} catch (const std::exception& e) {
 			gui_stop_game(e.what());
 		}

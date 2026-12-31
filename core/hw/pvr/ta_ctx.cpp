@@ -53,7 +53,15 @@ bool QueueRender(TA_context* ctx)
 	bool skipFrame = !rend_is_enabled();
 	// Deadcast: auto frame skip: frames are not rendered while emulation is behind real time, up to
 	// AutoSkipFrame in a row, so the SH4 can catch up (renders to texture are never skipped)
-	static int lagSkips;
+	static int lagSkips, busySkips;
+#ifdef PANDORY
+	// AUTO: the emulation never stops for a renderer that is still busy while it is behind: that picture is dropped. And while the
+	// renderer is free a picture is only left out when the lag is long, for it costs the emulation next to nothing.
+	static const char *const off = getenv("PANDORY_BUSYSKIP");
+	const bool drop = config::ThreadedRendering && config::AutoSkipFrame == 2 && (off == nullptr || *off != '0');
+#else
+	constexpr bool drop = false;
+#endif
 	if (!skipFrame)
 	{
 		RenderCount++;
@@ -61,7 +69,12 @@ bool QueueRender(TA_context* ctx)
 			skipFrame = true;
 		// Flycastrophe: without Deadcast's audio veto (1b8db315e8): RetroArch's audio buffer reads 20-100%
 		// full on Leaf while the core underruns, so it held back every skip
-		else if (!ctx->rend.isRTT && emulationLagMs > 8.f
+		else if (drop && !ctx->rend.isRTT && rqueue != nullptr && emulationLagMs > 2.f && busySkips < 4)
+		{
+			skipFrame = true;
+			busySkips++;
+		}
+		else if (!ctx->rend.isRTT && emulationLagMs > (drop ? 25.f : 8.f)
 				&& lagSkips < config::AutoSkipFrame)
 		{
 			skipFrame = true;
@@ -80,7 +93,7 @@ bool QueueRender(TA_context* ctx)
 	}
 
 	if (!skipFrame && !rqueue && !ctx->rend.isRTT)
-		lagSkips = 0;
+		lagSkips = busySkips = 0;
 	if (skipFrame || rqueue)
 	{
 		tactx_Recycle(ctx);

@@ -2,6 +2,8 @@
 #include "types.h"
 
 #define SH4_TIMESLICE 448	// at 112 Bangai-O doesn't start. 224 is ok
+// Pandory: how many cycles the processor gets for a timeslice of the console's time: fewer make it slower, everything else stays
+extern int sh4Slice;
 
 /*
 	tag, as passed on sh4_sched_register

@@ -118,6 +118,9 @@ void perfAicaThread()
 }
 
 static u32 Frame_Cycles;
+#ifdef PANDORY
+namespace pandory { void keepFullSpeed(double vblanksPerSecond); }
+#endif
 
 // each emulated vblank (SH4 thread): a line every second of real time
 static void perfVblank()
@@ -364,6 +367,9 @@ static int spg_line_sched(int tag, int cycles, int jitter, void *arg)
 			cpu_cycles[cpu_time_idx] = sh4_sched_now64();
 			real_times[cpu_time_idx] = now;
 
+#ifdef PANDORY
+			pandory::keepFullSpeed((double)SH4_MAIN_CLOCK / Frame_Cycles);
+#endif
 			// Deadcast: the lag is real time since the last vblank minus emulated time, summed and capped at
 			// 50 ms (a load or pause is not lag to make up). Flycastrophe: down to -50 ms too, since RetroArch
 			// paces the SH4 in bursts (a frame ahead, then a wait for it); floored at 0, the waits alone

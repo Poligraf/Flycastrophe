@@ -707,7 +707,8 @@ public:
 		test(ecx, ecx);
 		jg(slice_loop);
 
-		add(ecx, SH4_TIMESLICE);
+		mov(r8, (uintptr_t)&sh4Slice);
+		add(ecx, dword[r8]);
 		mov(dword[rax], ecx);
 		call(UpdateSystem_INTC);
 		jmp(run_loop);

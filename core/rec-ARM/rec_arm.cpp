@@ -2374,7 +2374,9 @@ void Arm32Assembler::genMainLoop()
 	Label cleanup;
 // intc_sched: r0 is pc, r1 is cycle_counter
 	intc_sched = GetCursorAddress<const void *>();
-	Add(r1, r1, SH4_TIMESLICE);
+	Mov(r3, reinterpret_cast<uintptr_t>(&sh4Slice));
+	Ldr(r3, MemOperand(r3));
+	Add(r1, r1, r3);
 	Str(r1, MemOperand(r8, ctxOffset(cycle_counter)));
 	Str(r0, MemOperand(r8, ctxOffset(pc)));
 	Ldr(r0, MemOperand(r8, ctxOffset(CpuRunning)));

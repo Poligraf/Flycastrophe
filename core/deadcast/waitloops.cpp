@@ -47,7 +47,7 @@ static u32 passTurns(u32 turn, u32 maxTurns, Holds holds)
 		}
 		if (ctx.cycle_counter <= 0)
 		{
-			ctx.cycle_counter += SH4_TIMESLICE;
+			ctx.cycle_counter += sh4Slice;
 			ctx.sh4_sched_next -= SH4_TIMESLICE;
 			if (ctx.sh4_sched_next < 0)
 			{

@@ -30,6 +30,7 @@ struct sched_list
 	int end;
 };
 
+int sh4Slice = SH4_TIMESLICE;
 static u64 sh4_sched_ffb;
 // Deadcast: for the dynarec's inline timer reads (rec_arm64.cpp)
 u64 *const sh4SchedFfb = &sh4_sched_ffb;
