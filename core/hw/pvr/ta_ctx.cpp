@@ -1,3 +1,4 @@
+#include <atomic>
 #include "ta_ctx.h"
 #include "spg.h"
 #include "cfg/option.h"
@@ -43,7 +44,7 @@ void SetCurrentTARC(u32 addr)
 	}
 }
 
-static TA_context* rqueue;
+static std::atomic<TA_context *> rqueue;	// set by the emulation, cleared by the renderer
 static cResetEvent frame_finished;
 
 bool QueueRender(TA_context* ctx)

@@ -3,7 +3,7 @@
 
 #if defined(_WIN32) || defined(__APPLE__) || defined(__SWITCH2__)
 #define DECLARE_CODE_CACHE(Name, Size) static u8 *Name;
-#elif defined(__ANDROID__)
+#elif defined(__ANDROID__) || defined(__SANITIZE_THREAD__)	// the thread checker cannot watch writes into .text
 #define DECLARE_CODE_CACHE(Name, Size) alignas(4096) static u8 Name[Size];
 #elif defined(__OpenBSD__)
 #define DECLARE_CODE_CACHE(Name, Size) alignas(4096) static u8 Name[Size] __attribute__((section(".openbsd.mutable")));
