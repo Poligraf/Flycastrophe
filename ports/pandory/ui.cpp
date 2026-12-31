@@ -2,6 +2,8 @@
 // core/ui/gui.h that the rest of the program calls. Everything here runs on the main thread, which owns the window and the GL context;
 // the console runs on a thread of its own (config::ThreadedRendering).
 #include "ui.h"
+#include "disc_set.h"
+#include "imgread/common.h"
 #include "pandory_keys.h"
 #include "font8x8.h"
 #include "headless.h"
@@ -314,6 +316,57 @@ int menuKey()
 	return k;
 }
 
+void rememberGame(const std::string& path)
+{
+	mkdir(get_writable_data_path("settings").c_str(), 0755);
+	if (FILE *f = fopen(lastGameFile().c_str(), "w")) {
+		fprintf(f, "%s\n", path.c_str());
+		fclose(f);
+	}
+}
+
+// the discs of the game that runs, the one in the drive included; empty: it has only one
+std::vector<GameFile> discSet()
+{
+	if (!scanned)
+		scanGames();
+	std::vector<GameFile> set;
+	if (!settings.platform.isArcade())
+		for (const auto& g : games)
+			if (g.path == settings.content.path || disc_sibling(g.name, gameName))
+				set.push_back(g);
+	if (set.size() < 2)
+		set.clear();
+	return set;
+}
+// Another disc: the lid opens, the game goes on and sees it (Shenmue waits for that), a moment later the lid closes over the new disc.
+GameFile discNext;
+u32 discAt;		// the vblank for closing the lid; 0: nothing to do
+constexpr u32 LidOpen = 90;
+
+// both with the game standing still
+void openLid(const GameFile& disc)
+{
+	NOTICE_LOG(COMMON, "disc: lid open");
+	gdr::openLid();		// not emu.openGdrom(): that forgets which game it is, and its memory card's name with it
+	discNext = disc;
+	discAt = std::max(1u, vblanks.load(std::memory_order_relaxed) + LidOpen);
+}
+void closeLid()
+{
+	discAt = 0;
+	try {
+		emu.insertGdrom(discNext.path);
+		NOTICE_LOG(COMMON, "disc: in the drive now: %s", discNext.path.c_str());
+		gameName = discNext.name;
+	} catch (const FlycastException& e) {
+		gui_error(discNext.name + ": " + e.what());
+	}
+	applyOptions();		// the disc change has loaded the settings anew
+	saveOptions(gameName);
+	rememberGame(discNext.path);
+}
+
 void quit()
 {
 	leaving = true;
@@ -342,11 +395,7 @@ void drawList()
 	}
 	if (k == B1 && n > 0)
 	{
-		mkdir(get_writable_data_path("settings").c_str(), 0755);
-		if (FILE *f = fopen(lastGameFile().c_str(), "w")) {
-			fprintf(f, "%s\n", games[listAt].path.c_str());
-			fclose(f);
-		}
+		rememberGame(games[listAt].path);
 		gui_start_game(games[listAt].path);
 		return;
 	}
@@ -366,18 +415,31 @@ void drawList()
 void drawMenu()
 {
 	using namespace pandory;
-	enum { Resume, Volume, Buttons, Joystick, Skip, Full, Shadows, Sort, Speed, List, Quit, Count };
+	enum { Resume, Volume, Buttons, Joystick, Skip, Full, Shadows, Sort, Speed, Disc, List, Quit, Count };
 	static const char *const buttonNames[] = { "NORMAL", "FIGHTING", "DRIVING" };
 	static const char *const padNames[] = { "A  B  X  Y  L  R", "X  Y  L  A  B  R", "R  L  A  B  X  Y" };
 	static const char *const stickNames[] = { "PAD AND STICK", "PAD", "ANALOG STICK" };
 	static const char *const skipNames[] = { "OFF", "SOME", "AUTO" };
 	static const int volumes[] = { 0, 2, 5, 10, 15, 20, 30, 40, 50, 60, 80, 100 };
 	static int at;
+	static bool open;
+	static std::vector<GameFile> discs;
+	static int disc, discWas;
+	if (!open)
+	{
+		open = true;
+		discs = discSet();
+		for (size_t i = 0; i < discs.size(); i++)
+			if (discs[i].path == settings.content.path)
+				disc = discWas = i;
+	}
 	const bool arcade = settings.platform.isArcade();
 	const int k = menuKey();
 	const int d = k == Right || k == B1 ? 1 : k == Left ? -1 : 0;
 	if (k == Up) at = (at + Count - 1) % Count;
 	if (k == Down) at = (at + 1) % Count;
+	if (at == Disc && discs.empty())	// not shown
+		at += k == Up ? -1 : 1;
 	if (d != 0)
 		switch (at)
 		{
@@ -395,19 +457,24 @@ void drawMenu()
 		case Shadows: opt.shadows ^= 1; break;
 		case Sort: opt.sort ^= 1; break;
 		case Speed: opt.speed ^= 1; break;
+		case Disc: if (k != B1) disc = (disc + (int)discs.size() + d) % (int)discs.size(); break;
 		}
-	if (k == B2 || menuWanted || (k == B1 && at == Resume))
+	const bool change = k == B1 && at == Disc && disc != discWas;
+	if (k == B2 || menuWanted || (k == B1 && at == Resume) || change)
 	{
-		menuWanted = false;
+		menuWanted = open = false;
 		at = Resume;
 		applyOptions();
 		saveOptions(gameName);
+		if (change)
+			openLid(discs[disc]);
 		NOTICE_LOG(COMMON, "menu: closed");
 		gui_setState(GuiState::Closed);
 		return;
 	}
 	if (k == B1 && (at == List || at == Quit))
 	{
+		open = false;
 		saveOptions(gameName);
 		if (at == Quit)
 			quit();
@@ -429,11 +496,14 @@ void drawMenu()
 	snprintf(v[Shadows], 40, "SHADOWS       %s", opt.shadows ? "ON" : "OFF");
 	snprintf(v[Sort], 40, "TRANSPARENCY  %s", opt.sort ? "EXACT" : "FAST");
 	snprintf(v[Speed], 40, "SHOW SPEED    %s", opt.speed ? "ON" : "OFF");
+	std::string rest;
+	snprintf(v[Disc], 40, "DISC          %d%s", discs.empty() ? 1 : disc_number(discs[disc].name, rest), disc == discWas ? "" : "  A PUTS IT IN");
 	snprintf(v[List], 40, "BACK TO THE GAME LIST");
 	snprintf(v[Quit], 40, "QUIT");
 	p.line(1, 3, "  %.36s", gameName.c_str());
 	for (int i = 0; i < Count; i++)
-		p.line(4 + i + (i > 0) + (i > Speed), i == at ? 2 : 0, "%s%s", i == at ? " > " : "   ", v[i]);
+		if (i != Disc || !discs.empty())
+			p.line(4 + i + (i > 0) + (i > Disc), i == at ? 2 : 0, "%s%s", i == at ? " > " : "   ", v[i]);
 	p.line(19, 0, "   CABINET    A  B  C  D  E  F");
 	p.line(20, 0, arcade ? "   MACHINE    1  2  3  4  5  6" : "   DREAMCAST  %s", padNames[opt.buttons]);
 	p.line(25, 3, "  A CHOOSE  B BACK  LEFT RIGHT CHANGE");
@@ -579,7 +649,13 @@ void pandoryAfterEvents()
 	const bool arcade = !gui_is_open() && settings.platform.isArcade();	// while a game loads, the loader's thread sets it
 	if (gui_is_open())
 		last = now;
-	else if (menuWanted)
+	else if (discAt != 0 && vblanks.load(std::memory_order_relaxed) >= discAt)
+	{
+		emu.stop();
+		closeLid();
+		emu.start();
+	}
+	else if (menuWanted && discAt == 0)
 	{
 		menuWanted = false;
 		NOTICE_LOG(COMMON, "menu: open");
@@ -676,6 +752,7 @@ void gui_start_game(const std::string& path)
 
 void gui_stop_game(const std::string& why)
 {
+	discAt = 0;
 	emu.unloadGame();
 	gui_setState(GuiState::Main);
 	if (!why.empty())

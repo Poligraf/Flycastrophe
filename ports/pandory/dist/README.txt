@@ -50,6 +50,10 @@ THE MENU (1 + 2)
   KEEP FULL SPEED on: a game that is too heavy for the box gets a slower
                   console processor while it lasts, never below 80 percent
   SHOW SPEED      percent of the real speed, pictures a second
+  DISC            only for games with several discs: choose the disc with left
+                  and right, A puts it in. The game sees the lid open and close;
+                  some go to the Dreamcast's own menu then: choose Play there.
+                  Name the files alike: "Shenmue (Disc 1)", "Shenmue (Disc 2)"
   BACK TO THE GAME LIST, QUIT
 These are kept for each game. BACK TO THE GAME LIST and QUIT save the console's
 settings: end that way, not by switching off.
