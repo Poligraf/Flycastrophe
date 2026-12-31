@@ -167,6 +167,11 @@ void SetGPState(const PolyParam* gp,u32 cflip=0)
 								  ShaderUniforms.dithering);
 	
 	glcache.UseProgram(CurrentShader->program);
+	if (CurrentShader->nearSeen != gp->nearPart && CurrentShader->depth_scale != -1)
+	{
+		CurrentShader->nearSeen = gp->nearPart;
+		glUniform4fv(CurrentShader->depth_scale, 1, gp->nearPart ? ShaderUniforms.depth_near : ShaderUniforms.depth_coefs);
+	}
 	if (CurrentShader->trilinear_alpha != -1)
 		glUniform1f(CurrentShader->trilinear_alpha, trilinear_alpha);
 	if (gpuPalette != 0)

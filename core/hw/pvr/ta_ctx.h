@@ -68,9 +68,11 @@ struct PolyParam
 	// Flycastrophe: the lowest and highest vertex its indices name, merged neighbours included, set when
 	// the index is made (ta_util.cpp); min above max when it names none. For glDrawRangeElements.
 	u32 vtxMin, vtxMax;
+	bool nearPart;		// Pandory: drawn in the near part of the depth range (rend/gles/depth_split.h)
 
 	void init()
 	{
+		nearPart = false;
 		first = 0;
 		count = 0;
 		vtxMin = 1;

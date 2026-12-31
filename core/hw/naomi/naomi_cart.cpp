@@ -58,6 +58,10 @@ u8 *naomi_default_eeprom;
 
 bool atomiswaveForceFeedback;
 
+#ifdef PANDORY
+#include "rom_file.h"
+#endif
+
 static bool loadBios(const char *biosName, Archive *child_archive, Archive *parent_archive, int region)
 {
 	int biosid = 0;
@@ -246,9 +250,18 @@ static void loadMameRom(const std::string& path, const std::string& fileName, Lo
 	}
 
 	// Load the BIOS
+#ifdef PANDORY
+	naomi_cart_LoadBios(path.c_str());		// with its folder, or a BIOS inside the game's own zip is never found
+#else
 	naomi_cart_LoadBios(fileName.c_str());
+#endif
 
 	// Now load the cartridge data
+#ifdef PANDORY
+	const bool romReady = romfile::prepare(game, path, archive.get(), parent_archive.get(), progress);
+#else
+	constexpr bool romReady = false;
+#endif
 	try {
 		switch (game->cart_type)
 		{
@@ -315,6 +328,8 @@ static void loadMameRom(const std::string& path, const std::string& fileName, Lo
 			}
 
 			u32 len = game->blobs[romid].length;
+			if (romReady && game->blobs[romid].blob_type == Normal)
+				continue;		// mapped from the unpacked file
 
 			if (game->blobs[romid].blob_type == Copy)
 			{
@@ -433,6 +448,16 @@ static void loadMameRom(const std::string& path, const std::string& fileName, Lo
 
 		std::vector<u8> gdromDigest;
 		CurrentCartridge->Init(progress, config::GGPOEnable ? &gdromDigest : nullptr);
+#ifdef PANDORY
+		if (getenv("PANDORY_ROMSUM") != nullptr)	// tests: the same ROM, mapped or in memory
+		{
+			u64 h = 14695981039346656037ull;
+			u32 eight = 8;
+			for (u32 i = 0; i < game->size; i += 8)
+				h = (h ^ *(const u64 *)CurrentCartridge->GetPtr(i, eight)) * 1099511628211ull;
+			printf("rom sum: %016llx mapped %d\n", (unsigned long long)h, romReady);
+		}
+#endif
 
 		if (config::GGPOEnable)
 		{
@@ -832,6 +857,15 @@ int naomi_cart_GetPlatform(const char *path)
 
 Cartridge::Cartridge(u32 size)
 {
+#ifdef PANDORY
+	RomPtr = romfile::take(size);
+	if (RomPtr != nullptr)
+	{
+		RomSize = size;
+		romMapped = true;
+		return;
+	}
+#endif
 	RomPtr = (u8 *)malloc(size);
 	if (RomPtr == nullptr)
 		throw NaomiCartException(Ts("Memory allocation failed"));
@@ -842,6 +876,11 @@ Cartridge::Cartridge(u32 size)
 
 Cartridge::~Cartridge()
 {
+#ifdef PANDORY
+	if (romMapped)
+		munmap(RomPtr, RomSize);
+	else
+#endif
 	if (RomPtr != NULL)
 		free(RomPtr);
 }

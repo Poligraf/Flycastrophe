@@ -5,7 +5,7 @@ own: https://github.com/Helaas/Flycastrophe. It trades some accuracy for speed.
 This is a program of its own for the cabinet, for one or two players.
 No games or BIOS files are included.
 
-THIS IS A TEST VERSION. Naomi and Atomiswave games were not tried yet.
+THIS IS A TEST VERSION. Of the arcade games only Dolphin Blue was tried.
 
 INSTALL
 1. Copy the folders "pandory" and "roms_pandory" to the root of your card.
@@ -13,6 +13,7 @@ INSTALL
       dc_boot.bin    2 MB (or dc_bios.bin, the same file)
       dc_flash.bin   128 KB
       naomi.zip, awbios.zip   for Naomi and Atomiswave games
+      (not needed when the game's own .zip has the BIOS files inside)
 3. Games: put them in  pandory/flycastrophe/games/  (folders in it are
    searched too)
       .chd    one file, the smallest
@@ -20,6 +21,9 @@ INSTALL
       .cdi    not tested
       .zip    Naomi and Atomiswave, with the names MAME uses
 4. Start "flycastrophe" from the scripts list and choose a game.
+The first start of a big Naomi or Atomiswave game unpacks it once to
+pandory/flycastrophe/data/ (Dolphin Blue: 90 MB), so that it does not fill the
+box's memory. The .rom files there can be deleted; they are made again.
 If Reicast is on the same card, its games and BIOS files are found too.
 
 CONTROLS (both players)

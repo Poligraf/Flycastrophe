@@ -76,6 +76,7 @@ public:
 
 protected:
 	u8* RomPtr;
+	bool romMapped = false;		// Pandory: RomPtr is a mapping (rom_file.h), not malloc's
 	u32 RomSize;
 };
 

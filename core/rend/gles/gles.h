@@ -51,6 +51,7 @@ extern u64 shader_uniform_serial;
 
 struct PipelineShader
 {
+	mutable bool nearSeen = false;	// which depth_scale it has: the scene's or the near part's
 	GLuint program;
 
 	GLint depth_scale;
@@ -421,6 +422,7 @@ extern struct ShaderUniforms_t
 {
 	float PT_ALPHA;
 	float depth_coefs[4];
+	float depth_near[4];	// Pandory: for polygons with nearPart (depth_split.h)
 	float fog_den_float;
 	float ps_FOG_COL_RAM[3];
 	float ps_FOG_COL_VERT[3];
@@ -444,6 +446,7 @@ extern struct ShaderUniforms_t
 
 		if (s->depth_scale!=-1)
 			glUniform4fv( s->depth_scale, 1, depth_coefs);
+		s->nearSeen = false;
 
 		if (s->sp_FOG_DENSITY!=-1)
 			glUniform1f( s->sp_FOG_DENSITY,fog_den_float);

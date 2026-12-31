@@ -1,5 +1,8 @@
 #include "glcache.h"
 #include "gles.h"
+#ifdef PANDORY
+#include "depth_split.h"
+#endif
 #include "quad.h"
 #include "hw/pvr/ta.h"
 #include "hw/pvr/spg.h"
@@ -1305,6 +1308,17 @@ bool OpenGLRenderer::renderFrame(int width, int height)
 	ShaderUniforms.depth_coefs[1] = -1.f;
 	ShaderUniforms.depth_coefs[2] = 0;
 	ShaderUniforms.depth_coefs[3] = 0;
+	memcpy(ShaderUniforms.depth_near, ShaderUniforms.depth_coefs, sizeof(ShaderUniforms.depth_near));
+#ifdef PANDORY
+	{
+		const DepthSplit d = splitDepth(*gl.rendContext, vtx_max_fZ / 1.001f);
+		if (config::ModifierVolumes)
+			cutVolumes(*gl.rendContext, d.scene);
+		ShaderUniforms.depth_coefs[0] = (d.scene < d.all ? 1.75f : 2.f) / (d.scene * 1.001f);
+		ShaderUniforms.depth_near[0] = d.scene < d.all ? 0.24f / (d.all * 1.001f) : ShaderUniforms.depth_coefs[0];
+		ShaderUniforms.depth_near[1] = d.scene < d.all ? 0.76f : -1.f;
+	}
+#endif
 
 	//VERT and RAM fog color constants
 	FOG_COL_VERT.getRGBColor(ShaderUniforms.ps_FOG_COL_VERT);
