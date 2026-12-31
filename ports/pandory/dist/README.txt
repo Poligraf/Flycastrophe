@@ -47,6 +47,8 @@ THE MENU (1 + 2)
   FRAME SKIP      AUTO leaves out pictures when the game falls behind
   SHADOWS         OFF is faster in games that use them
   TRANSPARENCY    FAST or EXACT
+  KEEP FULL SPEED on: a game that is too heavy for the box gets a slower
+                  console processor while it lasts, never below 80 percent
   SHOW SPEED      percent of the real speed, pictures a second
   BACK TO THE GAME LIST, QUIT
 These are kept for each game. BACK TO THE GAME LIST and QUIT save the console's
