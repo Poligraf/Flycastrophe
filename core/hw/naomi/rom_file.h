@@ -77,7 +77,7 @@ static bool unpack(const Game *game, const std::string& file, const char *stamp,
 			done += n;
 			if (progress != nullptr)
 			{
-				progress->label = "UNPACKING, ONLY THE FIRST TIME";
+				progress->label = "UNPACKING (FIRST TIME)";
 				progress->progress = (float)done / game->size;
 				if (progress->cancelled) { cancelled = true; ok = false; }
 			}
